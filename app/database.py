@@ -508,7 +508,7 @@ class _PgConnection:
 
 
 class Database:
-    """Thread-safe SQLite (local) or PostgreSQL (Render cloud) database wrapper."""
+    """Thread-safe SQLite (local) or pooled PostgreSQL (Render cloud) database wrapper."""
 
     def __init__(self, db_path: Path | str | None = None, database_url: str | None = None) -> None:
         raw_url = (DATABASE_URL if database_url is None else database_url).strip()
@@ -517,17 +517,47 @@ class Database:
         self.database_url = raw_url
         self.backend = "postgres" if bool(self.database_url) else "sqlite"
         self.db_path = Path(db_path) if db_path is not None else Path(DB_PATH)
+        self._pg_pool = None
         if self.backend == "sqlite":
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        else:
+            from psycopg2.pool import ThreadedConnectionPool
+
+            self._pg_pool = ThreadedConnectionPool(
+                minconn=1,
+                maxconn=10,
+                dsn=self.database_url,
+                keepalives=1,
+                keepalives_idle=30,
+                keepalives_interval=10,
+                keepalives_count=3,
+            )
         self.init_schema()
+
+    def _borrow_pg(self):
+        raw = self._pg_pool.getconn()
+        if raw.closed:
+            self._pg_pool.putconn(raw, close=True)
+            raw = self._pg_pool.getconn()
+        raw.autocommit = False
+        return raw
+
+    def _release_pg(self, raw, *, broken: bool = False) -> None:
+        if raw is None or self._pg_pool is None:
+            return
+        try:
+            if not raw.closed and not broken:
+                raw.rollback()
+        except Exception:
+            broken = True
+        try:
+            self._pg_pool.putconn(raw, close=bool(broken or raw.closed))
+        except Exception:
+            pass
 
     def connect(self):
         if self.backend == "postgres":
-            import psycopg2
-
-            raw = psycopg2.connect(self.database_url)
-            raw.autocommit = False
-            return _PgConnection(raw)
+            return _PgConnection(self._borrow_pg())
 
         conn = sqlite3.connect(
             str(self.db_path),
@@ -543,25 +573,52 @@ class Database:
 
     @contextmanager
     def read(self) -> Iterator[Any]:
+        if self.backend == "postgres":
+            raw = self._borrow_pg()
+            broken = False
+            try:
+                yield _PgConnection(raw)
+            except Exception as exc:
+                if "OperationalError" in type(exc).__name__ or "InterfaceError" in type(exc).__name__ or raw.closed:
+                    broken = True
+                raise
+            finally:
+                self._release_pg(raw, broken=broken)
+            return
+
         conn = self.connect()
         try:
             yield conn
         finally:
-            if self.backend == "postgres":
-                conn._conn.rollback()
             conn.close()
 
     @contextmanager
     def transaction(self) -> Iterator[Any]:
+        if self.backend == "postgres":
+            raw = self._borrow_pg()
+            conn = _PgConnection(raw)
+            broken = False
+            try:
+                conn.execute("BEGIN IMMEDIATE;")
+                yield conn
+                conn.execute("COMMIT;")
+            except Exception as exc:
+                if "OperationalError" in type(exc).__name__ or "InterfaceError" in type(exc).__name__ or raw.closed:
+                    broken = True
+                elif not raw.closed:
+                    raw.rollback()
+                raise
+            finally:
+                self._release_pg(raw, broken=broken)
+            return
+
         conn = self.connect()
         try:
             conn.execute("BEGIN IMMEDIATE;")
             yield conn
             conn.execute("COMMIT;")
         except Exception:
-            if self.backend == "postgres":
-                conn._conn.rollback()
-            elif conn.in_transaction:
+            if conn.in_transaction:
                 conn.execute("ROLLBACK;")
             raise
         finally:
@@ -569,7 +626,9 @@ class Database:
 
     def init_schema(self) -> None:
         if self.backend == "postgres":
-            conn = self.connect()
+            raw = self._borrow_pg()
+            conn = _PgConnection(raw)
+            broken = False
             try:
                 conn.executescript(POSTGRES_SCHEMA_SQL)
                 conn.execute(
@@ -577,8 +636,11 @@ class Database:
                     ("schema_version", str(SCHEMA_VERSION)),
                 )
                 conn.execute("COMMIT;")
+            except Exception:
+                broken = True
+                raise
             finally:
-                conn.close()
+                self._release_pg(raw, broken=broken)
         else:
             conn = self.connect()
             try:

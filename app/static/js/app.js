@@ -50,6 +50,8 @@
     unreadAlerts: 0,
     lastChartData: null,
     toastTimer: null,
+    lookupsAt: 0,
+    pendingReqs: 0,
   };
 
   // ==================== HELPERS & FORMATTERS ====================
@@ -187,6 +189,17 @@
   window.FV_INR = formatINR;
   window.FV_INR_COMPACT = formatINRCompact;
 
+  function _setLoading(delta) {
+    state.pendingReqs = Math.max(0, (state.pendingReqs || 0) + delta);
+    let bar = document.getElementById('fv-top-loader');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'fv-top-loader';
+      document.body.appendChild(bar);
+    }
+    bar.classList.toggle('active', state.pendingReqs > 0);
+  }
+
   // ==================== API & THEME ====================
   async function api(path, opts = {}) {
     const fetchOpts = {
@@ -202,7 +215,13 @@
         fetchOpts.body = JSON.stringify(opts.body);
       }
     }
-    const res = await fetch(path, fetchOpts);
+    _setLoading(1);
+    let res;
+    try {
+      res = await fetch(path, fetchOpts);
+    } finally {
+      _setLoading(-1);
+    }
     let data = null;
     const ct = res.headers.get('content-type') || '';
     if (ct.includes('application/json')) {
@@ -570,13 +589,17 @@
     }
   }
 
-  async function refreshLookups() {
+  async function refreshLookups(force = true) {
+    if (!force && state.accounts.length && state.categories.length && Date.now() - state.lookupsAt < 30000) {
+      return;
+    }
     const [accRes, catRes] = await Promise.all([
       api('/api/accounts?include_archived=true'),
       api('/api/categories'),
     ]);
     state.accounts = accRes.accounts || [];
     state.categories = catRes.categories || [];
+    state.lookupsAt = Date.now();
   }
 
   async function enterApp() {
@@ -618,6 +641,9 @@
       if (!ok) return;
       await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
       state.user = null;
+      state.accounts = [];
+      state.categories = [];
+      state.lookupsAt = 0;
       showAuthView();
     };
     document.addEventListener('click', (e) => {
@@ -1152,7 +1178,7 @@
 
   // ==================== TRANSACTION MODAL ====================
   async function openTxModal(txId = null, prefill = {}) {
-    await refreshLookups();
+    await refreshLookups(false);
     const activeAccs = state.accounts.filter((a) => a.is_active);
     if (!activeAccs.length) {
       showToast('Create an active account first.', 'warning');
@@ -2231,7 +2257,7 @@
 
   // ==================== PAGE 9: SETTINGS ====================
   async function renderSettings(el) {
-    await refreshLookups();
+    await refreshLookups(false);
     el.innerHTML = `<div class="stack">
       <div class="page-header"><div><h1 class="page-h1">Settings &amp; Vault Security</h1><div class="page-sub">Manage categories, profile preferences, password, and mathematical ledger audit.</div></div></div>
       <div class="tabs">
@@ -2386,6 +2412,9 @@
         if (!ok) return;
         await api('/api/auth/account', { method: 'DELETE' });
         state.user = null;
+        state.accounts = [];
+        state.categories = [];
+        state.lookupsAt = 0;
         showAuthView();
       };
     }

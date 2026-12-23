@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import tempfile
+import time
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response as RawResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -72,7 +74,22 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title=f"{APP_NAME} Web API", version=APP_VERSION, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
+
+@app.middleware("http")
+async def add_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/") and "v=" in str(request.url.query):
+        response.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    elif path == "/":
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+_alerts_refresh_ts: dict[tuple[int, str], float] = {}
 
 
 # ---------------------------------------------------------------------------
@@ -272,19 +289,32 @@ def get_dashboard(
     user: dict = Depends(current_user),
 ):
     uid = user["id"]
-    repo.refresh_alerts(uid, month_year=month)
+    # Refresh alerts at most once per 2 min on dashboard reads (mutations refresh immediately)
+    now = time.monotonic()
+    key = (uid, month)
+    if now - _alerts_refresh_ts.get(key, 0.0) > 120.0:
+        repo.refresh_alerts(uid, month_year=month)
+        _alerts_refresh_ts[key] = now
+
     s_iso, e_iso, _ = get_month_bounds(month)
-    kpis = get_dashboard_kpis(repo, uid, month)
-    cashflow = get_monthly_cashflow(repo, uid, month, months=cf_months)
+    all_goals = repo.list_goals(uid)
+    acc_sum = get_account_summary(repo, uid, goals=all_goals)
+    cashflow = get_monthly_cashflow(repo, uid, month, months=cf_months, acc_sum=acc_sum)
+    kpis = get_dashboard_kpis(repo, uid, month, cashflow=cashflow, acc_sum=acc_sum)
     expense_cats = get_category_breakdown(repo, uid, s_iso, e_iso, "expense")
-    health = compute_financial_health_score(repo, uid, month)
+    all_budgets = repo.get_budgets_with_spent(uid, month)
+    all_bills = repo.list_bills(uid, include_inactive=False)
+    health = compute_financial_health_score(
+        repo, uid, month,
+        acc_sum=acc_sum, budgets=all_budgets, bills=all_bills, goals=all_goals, cashflow=cashflow,
+    )
     budgets = sorted(
-        repo.get_budgets_with_spent(uid, month),
+        all_budgets,
         key=lambda b: (0 if b["category_id"] is None else 1, -b["pct"]),
     )[:4]
-    bills = repo.list_bills(uid, include_inactive=False)[:4]
+    bills = all_bills[:4]
     recent, _, _ = repo.query_transactions(uid, limit=6, sort_by="tx_date", sort_dir="DESC")
-    goals = repo.list_goals(uid)[:3]
+    goals = all_goals[:3]
     unread = repo.unread_alert_count(uid)
     return {
         "month_year": month,
@@ -309,12 +339,20 @@ def get_analytics(
 ):
     uid = user["id"]
     s_iso, e_iso, _ = get_month_bounds(month)
+    all_goals = repo.list_goals(uid)
+    acc_sum = get_account_summary(repo, uid, goals=all_goals)
+    cashflow = get_monthly_cashflow(repo, uid, month, months=months, acc_sum=acc_sum)
+    all_budgets = repo.get_budgets_with_spent(uid, month)
+    all_bills = repo.list_bills(uid, include_inactive=False)
     return {
         "month_year": month,
         "month_label": month_label(month),
-        "cashflow": get_monthly_cashflow(repo, uid, month, months=months),
+        "cashflow": cashflow,
         "forecast": forecast_next_month_expense(repo, uid, month),
-        "health": compute_financial_health_score(repo, uid, month),
+        "health": compute_financial_health_score(
+            repo, uid, month,
+            acc_sum=acc_sum, budgets=all_budgets, bills=all_bills, goals=all_goals, cashflow=cashflow,
+        ),
         "heatmap": get_daily_spending_heatmap(repo, uid, month),
         "weekday": get_weekday_spending(repo, uid, s_iso, e_iso),
         "income_breakdown": get_category_breakdown(repo, uid, s_iso, e_iso, "income"),

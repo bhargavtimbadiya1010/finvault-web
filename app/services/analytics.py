@@ -53,15 +53,21 @@ def _month_totals(repo: FinanceRepository, user_id: int, month_year: str) -> tup
     return int(row["inc"]), int(row["exp"])
 
 
-def get_account_summary(repo: FinanceRepository, user_id: int) -> dict[str, int]:
-    accounts = repo.list_accounts(user_id, include_archived=False)
+def get_account_summary(
+    repo: FinanceRepository,
+    user_id: int,
+    *,
+    accounts: list[dict[str, Any]] | None = None,
+    goals: list[dict[str, Any]] | None = None,
+) -> dict[str, int]:
+    acc_list = accounts if accounts is not None else repo.list_accounts(user_id, include_archived=False)
     net_worth = 0
     liquid = 0
     investments = 0
     debt = 0
     credit_limit = 0
     credit_used = 0
-    for a in accounts:
+    for a in acc_list:
         bal = int(a["balance_paise"])
         net_worth += bal
         atype = a["account_type"]
@@ -74,8 +80,8 @@ def get_account_summary(repo: FinanceRepository, user_id: int) -> dict[str, int]
                 debt += abs(bal)
                 credit_used += abs(bal)
             credit_limit += max(0, int(a["credit_limit_paise"]))
-    goals = repo.list_goals(user_id)
-    goal_allocated = sum(int(g["current_paise"]) for g in goals)
+    goal_list = goals if goals is not None else repo.list_goals(user_id)
+    goal_allocated = sum(int(g["current_paise"]) for g in goal_list)
     return {
         "net_worth_paise": net_worth,
         "liquid_paise": liquid,
@@ -84,33 +90,41 @@ def get_account_summary(repo: FinanceRepository, user_id: int) -> dict[str, int]
         "credit_limit_paise": credit_limit,
         "credit_used_paise": credit_used,
         "goal_allocated_paise": goal_allocated,
-        "account_count": len(accounts),
+        "account_count": len(acc_list),
     }
 
 
 def get_dashboard_kpis(
-    repo: FinanceRepository, user_id: int, month_year: str
+    repo: FinanceRepository,
+    user_id: int,
+    month_year: str,
+    *,
+    cashflow: list[dict[str, Any]] | None = None,
+    acc_sum: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    acc_sum = get_account_summary(repo, user_id)
-    inc, exp = _month_totals(repo, user_id, month_year)
+    summary = acc_sum if acc_sum is not None else get_account_summary(repo, user_id)
+    cf = cashflow if cashflow is not None else get_monthly_cashflow(repo, user_id, month_year, months=6, acc_sum=summary)
+    by_ym = {item["month_year"]: (int(item["income_paise"]), int(item["expense_paise"])) for item in cf}
+
+    inc, exp = by_ym.get(month_year) or _month_totals(repo, user_id, month_year)
     net = inc - exp
     savings_rate = safe_pct(net, inc) if inc > 0 else (0.0 if exp == 0 else -100.0)
 
     prev_ym = shift_month(month_year, -1)
-    p_inc, p_exp = _month_totals(repo, user_id, prev_ym)
+    p_inc, p_exp = by_ym.get(prev_ym) or _month_totals(repo, user_id, prev_ym)
     p_net = p_inc - p_exp
 
-    # 6-month sparklines ending at selected month
+    # 6-month sparklines ending at selected month (reusing single cashflow query)
     spark_inc, spark_exp, spark_net = [], [], []
     for offset in range(-5, 1):
         ym = shift_month(month_year, offset)
-        mi, me = _month_totals(repo, user_id, ym)
+        mi, me = by_ym.get(ym) or _month_totals(repo, user_id, ym)
         spark_inc.append(mi)
         spark_exp.append(me)
         spark_net.append(mi - me)
 
     return {
-        **acc_sum,
+        **summary,
         "month_year": month_year,
         "income_paise": inc,
         "expense_paise": exp,
@@ -129,7 +143,12 @@ def get_dashboard_kpis(
 
 
 def get_monthly_cashflow(
-    repo: FinanceRepository, user_id: int, end_month_year: str, months: int = 12
+    repo: FinanceRepository,
+    user_id: int,
+    end_month_year: str,
+    months: int = 12,
+    *,
+    acc_sum: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """Return exact monthly Income, Expense, Net Savings, and reconstructed Net Worth."""
     yms = [shift_month(end_month_year, i) for i in range(-(months - 1), 1)]
@@ -161,7 +180,7 @@ def get_monthly_cashflow(
         ).fetchone()
 
     by_ym = {r["ym"]: (int(r["inc"]), int(r["exp"])) for r in rows}
-    current_nw = get_account_summary(repo, user_id)["net_worth_paise"]
+    current_nw = (acc_sum if acc_sum is not None else get_account_summary(repo, user_id))["net_worth_paise"]
     # Exact Net Worth at end of end_month_year = current_nw - net cashflow strictly after end_iso
     end_nw = current_nw - int(after_row["after_net"])
 
@@ -322,14 +341,24 @@ def get_top_merchants(
 
 
 def compute_financial_health_score(
-    repo: FinanceRepository, user_id: int, month_year: str, *, today: date | None = None
+    repo: FinanceRepository,
+    user_id: int,
+    month_year: str,
+    *,
+    today: date | None = None,
+    acc_sum: dict[str, int] | None = None,
+    budgets: list[dict[str, Any]] | None = None,
+    bills: list[dict[str, Any]] | None = None,
+    goals: list[dict[str, Any]] | None = None,
+    cashflow: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Transparent 0–100 Financial Health Score across 5 weighted pillars."""
-    inc, exp = _month_totals(repo, user_id, month_year)
-    acc = get_account_summary(repo, user_id)
-    budgets = repo.get_budgets_with_spent(user_id, month_year, today=today)
-    bills = repo.list_bills(user_id, include_inactive=False, today=today)
-    goals = repo.list_goals(user_id, today=today)
+    cf_map = {item["month_year"]: (int(item["income_paise"]), int(item["expense_paise"])) for item in (cashflow or [])}
+    inc, exp = cf_map.get(month_year) or _month_totals(repo, user_id, month_year)
+    acc = acc_sum if acc_sum is not None else get_account_summary(repo, user_id)
+    budgets = budgets if budgets is not None else repo.get_budgets_with_spent(user_id, month_year, today=today)
+    bills = bills if bills is not None else repo.list_bills(user_id, include_inactive=False, today=today)
+    goals = goals if goals is not None else repo.list_goals(user_id, today=today)
 
     # 1. Savings Rate (35 pts): >=30% full score
     if inc > 0:
@@ -365,7 +394,10 @@ def compute_financial_health_score(
         b_note = "No monthly budgets configured yet."
 
     # 3. Expense Stability vs 3-Month Prior Average (15 pts)
-    prior_exps = [_month_totals(repo, user_id, shift_month(month_year, -k))[1] for k in (1, 2, 3)]
+    prior_exps = [
+        (cf_map[shift_month(month_year, -k)][1] if shift_month(month_year, -k) in cf_map else _month_totals(repo, user_id, shift_month(month_year, -k))[1])
+        for k in (1, 2, 3)
+    ]
     nonzero_prior = [x for x in prior_exps if x > 0]
     if nonzero_prior and exp > 0:
         avg_p = sum(nonzero_prior) / len(nonzero_prior)

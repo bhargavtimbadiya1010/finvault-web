@@ -1,11 +1,11 @@
-const CACHE = 'finvault-shell-v3';
+const CACHE = 'finvault-shell-v4';
 const ASSETS = [
   '/',
-  '/static/css/styles.css?v=3',
-  '/static/js/icons.js?v=3',
-  '/static/js/datepicker.js?v=3',
-  '/static/js/charts.js?v=3',
-  '/static/js/app.js?v=3',
+  '/static/css/styles.css?v=4',
+  '/static/js/icons.js?v=4',
+  '/static/js/datepicker.js?v=4',
+  '/static/js/charts.js?v=4',
+  '/static/js/app.js?v=4',
   '/static/finvault_logo.svg',
   '/manifest.json'
 ];
