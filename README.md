@@ -22,6 +22,48 @@
 
 ---
 
+## Screenshots
+
+### Dashboard (Dark Mode)
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" alt="FinVault Web Dashboard (Dark Mode)" width="100%" />
+</p>
+
+### Split-Screen Login &amp; Custom FinVault Calendar Modal
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/login.png" alt="FinVault Split-Screen Login" width="100%" /><br/>
+      <sub><strong>Split-Screen Login / Register &amp; 1-Click Demo</strong></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/calendar-modal.png" alt="New Transaction Modal with Custom Calendar Popover" width="100%" /><br/>
+      <sub><strong>New Transaction Modal &amp; Custom Dark Calendar</strong></sub>
+    </td>
+  </tr>
+</table>
+
+### Analytics &amp; ML Forecast + Transactions Ledger (Light Mode)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/analytics-dark.png" alt="FinVault Analytics and ML Forecast" width="100%" /><br/>
+      <sub><strong>Analytics, Net Worth Trajectory &amp; ML Expense Forecast</strong></sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/transactions-light.png" alt="FinVault Transactions Ledger (Light Mode)" width="100%" /><br/>
+      <sub><strong>Transactions Ledger, Filters &amp; Custom Dates (Light Mode)</strong></sub>
+    </td>
+  </tr>
+</table>
+
+### Mobile Responsive PWA View
+<p align="center">
+  <img src="docs/screenshots/mobile-dashboard.png" alt="FinVault Mobile PWA Dashboard" width="300" />
+</p>
+
+---
+
 ## Highlights &amp; Feature Parity
 
 | Module | What FinVault Web Delivers |
