@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090D16" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FinVault" />
+  <meta name="description" content="FinVault — Exact INR Personal Finance & Wealth Manager Dashboard" />
+  <title>FinVault — Personal Finance Dashboard (INR ₹)</title>
+  <link rel="icon" type="image/svg+xml" href="/static/finvault_logo.svg" />
+  <link rel="apple-touch-icon" href="/static/finvault_logo.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=3" />
+</head>
+<body>
+  <!-- Animated Splash Screen -->
+  <div id="splash" class="splash-overlay" title="Click to skip">
+    <div class="splash-card">
+      <div class="splash-emblem-wrap">
+        <div class="splash-ring"></div>
+        <img src="/static/finvault_logo.svg" alt="FinVault Logo" class="splash-logo" />
+      </div>
+      <div class="splash-title">FinVault</div>
+      <div class="splash-tag">PERSONAL FINANCE &amp; WEALTH MANAGER</div>
+      <div class="splash-bar"><div id="splash-fill" class="splash-bar-fill"></div></div>
+      <div class="splash-meta">
+        <span id="splash-status">Initializing secure INR ledger…</span>
+        <span id="splash-ver">v1.0.0 • INR (₹)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Split-Screen Login / Register View -->
+  <div id="auth-view" class="auth-screen hidden"></div>
+
+  <!-- Main Authenticated Application Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="drawer-backdrop" class="drawer-backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <img src="/static/finvault_logo.svg" alt="FinVault" />
+        <div>
+          <div class="bn">FinVault</div>
+          <div class="bt">INR FINANCE VAULT</div>
+        </div>
+      </div>
+      <nav id="nav-list" class="nav-list"></nav>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-user">
+        <div id="user-avatar" class="avatar">BP</div>
+        <div class="user-meta">
+          <div id="user-name" class="u-name">User</div>
+          <div id="user-email" class="u-email">email@example.com</div>
+        </div>
+        <button id="logout-btn" class="btn btn-icon" title="Sign Out" aria-label="Sign Out"></button>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button id="menu-btn" class="btn btn-icon menu-btn" title="Menu" aria-label="Menu"></button>
+        <div id="topbar-title" class="topbar-title">Dashboard</div>
+        <div class="month-picker">
+          <button id="month-prev" title="Previous month" aria-label="Previous month"></button>
+          <button type="button" id="month-label" class="month-label-btn" title="Click to jump to any month/year">December 2026</button>
+          <button id="month-next" title="Next month" aria-label="Next month"></button>
+        </div>
+        <button id="search-btn" class="btn btn-icon" title="Search transactions (Ctrl+F)" aria-label="Search"></button>
+        <button id="bell-btn" class="btn btn-icon" title="Notifications" aria-label="Notifications"></button>
+        <button id="theme-btn" class="btn btn-icon" title="Toggle Dark/Light Theme (Ctrl+T)" aria-label="Toggle Theme"></button>
+        <button id="quick-add-btn" class="btn btn-primary quick-add-desktop" title="Add Transaction (Ctrl+N)"></button>
+      </header>
+      <main id="page-content" class="page-content"></main>
+    </div>
+
+    <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile navigation"></nav>
+  </div>
+
+  <!-- Overlays -->
+  <div id="alerts-pop" class="alerts-pop hidden"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root"></div>
+  <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+
+  <script src="/static/js/icons.js?v=3"></script>
+  <script src="/static/js/datepicker.js?v=3"></script>
+  <script src="/static/js/charts.js?v=3"></script>
+  <script src="/static/js/app.js?v=3"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

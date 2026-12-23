@@ -1,0 +1,17 @@
+{
+  "name": "FinVault — Personal Finance Dashboard",
+  "short_name": "FinVault",
+  "description": "Offline-first & cloud-ready Personal Finance Dashboard with exact INR accounting, ML forecasting, and reports.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090D16",
+  "theme_color": "#6366F1",
+  "icons": [
+    {
+      "src": "/static/finvault_logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
