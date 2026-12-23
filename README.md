@@ -13,7 +13,6 @@
   <img src="https://img.shields.io/badge/FastAPI-REST%20API-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Database-SQLite%20%7C%20PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="SQLite & PostgreSQL" />
   <img src="https://img.shields.io/badge/Currency-INR%20(%E2%82%B9)-10B981?style=for-the-badge" alt="INR" />
-  <img src="https://img.shields.io/badge/Deploy-Render%20Blueprint-46E3B7?style=for-the-badge&logo=render&logoColor=0F172A" alt="Render" />
   <img src="https://img.shields.io/badge/PWA-Laptop%20%26%20Mobile-6366F1?style=for-the-badge" alt="PWA" />
 </p>
 
@@ -119,27 +118,6 @@ python -m unittest discover -s tests -v
 ```
 
 Covers exact INR paise math, PostgreSQL SQL dialect translation, month-end bill anchoring, cookie auth enforcement, per-user isolation, CRUD + transfer neutrality + Undo restore, budget stale-alert cleanup, goal initial deposit tracking, bill payments, CSV import + duplicate skipping, ledger integrity audit, PDF/Excel live-formula/CSV/backup exports, and ML forecast generation.
-
----
-
-## Deploy on Render (1-Click Blueprint)
-
-1. Go to [Render](https://render.com) → **New +** → **Blueprint**
-2. Select this GitHub repository
-3. Render automatically reads [`render.yaml`](render.yaml) and provisions:
-   - **Web Service** (`finvault-web`): `uvicorn app.main:app --host 0.0.0.0 --port $PORT` with `/health` check
-   - **PostgreSQL Database** (`finvault-db`): auto-wired to `DATABASE_URL`
-   - Auto-generated `SESSION_SECRET` &amp; `COOKIE_SECURE=true`
-4. Open your live `https://finvault-web.onrender.com` URL on laptop or mobile!
-
-> **Render Free Tier Notes:**
-> - Free web services sleep after inactivity (first request wakes up in ~30–50 seconds).
-> - Free PostgreSQL databases expire after **30 days** — export periodic Excel/CSV backups from the **Reports** page (or upgrade to a paid Postgres plan for long-term persistence).
-
-### Install as Mobile App (PWA)
-
-- **Android (Chrome):** Open your live URL → Menu (`⋮`) → **Add to Home screen / Install app**
-- **iPhone (Safari):** Open your live URL → **Share** → **Add to Home Screen**
 
 ---
 
