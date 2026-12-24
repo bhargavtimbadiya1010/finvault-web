@@ -127,9 +127,11 @@
     }
     const fmtCompact = window.FV_INR_COMPACT;
     const fmtFull = window.FV_INR;
-    const W = Math.max(360, container.clientWidth || 620);
-    const H = 236;
-    const padL = 54, padR = 16, padT = 26, padB = 30;
+    const W = Math.max(260, container.clientWidth || 340);
+    const isNarrow = W < 420;
+    const H = isNarrow ? 206 : 236;
+    const padL = isNarrow ? 44 : 54, padR = isNarrow ? 10 : 16, padT = 26, padB = 28;
+    const fs = isNarrow ? 9.8 : 10.5;
     const cw = W - padL - padR;
     const ch = H - padT - padB;
     const rawMax = Math.max(...data.flatMap((d) => [d.income_paise, d.expense_paise]), 10000);
@@ -154,11 +156,11 @@
       const val = (maxY * k) / 4;
       const y = yOf(val).toFixed(1);
       grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridCol}" stroke-dasharray="${k === 0 ? '' : '3 4'}"/>
-        <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" fill="${txtMuted}" font-size="10.5">${fmtCompact(Math.round(val))}</text>`;
+        <text x="${padL - 6}" y="${Number(y) + 3.5}" text-anchor="end" fill="${txtMuted}" font-size="${fs}">${fmtCompact(Math.round(val))}</text>`;
     }
     const labels = data.map((d, i) => {
-      if (data.length > 8 && i % 2 === 1 && i !== data.length - 1) return '';
-      return `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${txtMuted}" font-size="10.5">${d.label}</text>`;
+      if ((data.length > 8 || (isNarrow && data.length > 6)) && i % 2 === 1 && i !== data.length - 1) return '';
+      return `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${txtMuted}" font-size="${fs}">${d.label}</text>`;
     }).join('');
     const gidI = `cfi_${Math.random().toString(36).slice(2, 7)}`;
     const gidE = `cfe_${Math.random().toString(36).slice(2, 7)}`;
@@ -169,14 +171,15 @@
       return `<rect class="cf-zone" data-idx="${i}" x="${zx.toFixed(1)}" y="${padT}" width="${zw.toFixed(1)}" height="${ch}" fill="transparent" style="cursor:crosshair"/>`;
     }).join('');
 
+    const legX = isNarrow ? padL : W - 150;
     container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block">
       <defs>
         <linearGradient id="${gidI}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${incCol}" stop-opacity="0.28"/><stop offset="100%" stop-color="${incCol}" stop-opacity="0"/></linearGradient>
         <linearGradient id="${gidE}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${expCol}" stop-opacity="0.22"/><stop offset="100%" stop-color="${expCol}" stop-opacity="0"/></linearGradient>
       </defs>
-      <g font-size="11" font-weight="600" fill="var(--text-secondary)">
-        <rect x="${W - 150}" y="4" width="10" height="4" rx="2" fill="${incCol}"/><text x="${W - 135}" y="10">Income</text>
-        <rect x="${W - 82}" y="4" width="10" height="4" rx="2" fill="${expCol}"/><text x="${W - 67}" y="10">Expense</text>
+      <g font-size="${isNarrow ? 10.5 : 11}" font-weight="600" fill="var(--text-secondary)">
+        <rect x="${legX}" y="5" width="10" height="4" rx="2" fill="${incCol}"/><text x="${legX + 14}" y="11">Income</text>
+        <rect x="${legX + 66}" y="5" width="10" height="4" rx="2" fill="${expCol}"/><text x="${legX + 80}" y="11">Expense</text>
       </g>
       ${grid}
       <path d="${incArea}" fill="url(#${gidI})"/>
@@ -222,9 +225,11 @@
     }
     const fmtCompact = window.FV_INR_COMPACT;
     const fmtFull = window.FV_INR;
-    const W = Math.max(360, container.clientWidth || 620);
-    const H = 260;
-    const padL = 56, padR = 16, padT = 28, padB = 30;
+    const W = Math.max(260, container.clientWidth || 340);
+    const isNarrow = W < 420;
+    const H = isNarrow ? 216 : 260;
+    const padL = isNarrow ? 44 : 56, padR = isNarrow ? 10 : 16, padT = 28, padB = 28;
+    const fs = isNarrow ? 9.5 : 10.5;
     const cw = W - padL - padR;
     const ch = H - padT - padB;
     const vals = data.flatMap((d) => [d.income_paise, d.expense_paise, d.net_paise]);
@@ -244,10 +249,10 @@
       const val = minVal + (span * k) / 4;
       const y = yOf(val).toFixed(1);
       grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridCol}" stroke-dasharray="3 4"/>
-        <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" fill="${txtMuted}" font-size="10.5">${fmtCompact(Math.round(val))}</text>`;
+        <text x="${padL - 6}" y="${Number(y) + 3.5}" text-anchor="end" fill="${txtMuted}" font-size="${fs}">${fmtCompact(Math.round(val))}</text>`;
     }
     const grpW = cw / data.length;
-    const bw = Math.min(18, Math.max(5, grpW * 0.30));
+    const bw = Math.min(18, Math.max(4, grpW * 0.30));
     const netPts = [];
     let bars = '';
     let zones = '';
@@ -255,22 +260,24 @@
       const cx = padL + grpW * (i + 0.5);
       const iy = yOf(d.income_paise);
       const ey = yOf(d.expense_paise);
-      bars += `<rect x="${(cx - bw - 2).toFixed(1)}" y="${iy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, zeroY - iy).toFixed(1)}" rx="3" fill="${incCol}" opacity="0.9"/>`;
-      bars += `<rect x="${(cx + 2).toFixed(1)}" y="${ey.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, zeroY - ey).toFixed(1)}" rx="3" fill="${expCol}" opacity="0.88"/>`;
+      bars += `<rect x="${(cx - bw - 1.5).toFixed(1)}" y="${iy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, zeroY - iy).toFixed(1)}" rx="3" fill="${incCol}" opacity="0.9"/>`;
+      bars += `<rect x="${(cx + 1.5).toFixed(1)}" y="${ey.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, zeroY - ey).toFixed(1)}" rx="3" fill="${expCol}" opacity="0.88"/>`;
       netPts.push({ x: cx, y: yOf(d.net_paise) });
-      if (!(data.length > 9 && i % 2 === 1 && i !== data.length - 1)) {
-        bars += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${txtMuted}" font-size="10.5">${d.label}</text>`;
+      const skip = isNarrow ? (data.length > 6 && i % (data.length > 9 ? 3 : 2) !== 0 && i !== data.length - 1) : (data.length > 9 && i % 2 === 1 && i !== data.length - 1);
+      if (!skip) {
+        bars += `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${txtMuted}" font-size="${fs}">${d.label}</text>`;
       }
       zones += `<rect class="gc-zone" data-idx="${i}" x="${(padL + grpW * i).toFixed(1)}" y="${padT}" width="${grpW.toFixed(1)}" height="${ch}" fill="transparent" style="cursor:pointer"/>`;
     });
     const netLine = _smoothPath(netPts);
     const dots = netPts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.2" fill="${netCol}" stroke="var(--surface)" stroke-width="1.5"/>`).join('');
 
+    const glX = isNarrow ? padL : W - 216;
     container.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block">
-      <g font-size="11" font-weight="600" fill="var(--text-secondary)">
-        <rect x="${W - 216}" y="4" width="10" height="8" rx="2" fill="${incCol}"/><text x="${W - 202}" y="12">Income</text>
-        <rect x="${W - 148}" y="4" width="10" height="8" rx="2" fill="${expCol}"/><text x="${W - 134}" y="12">Expense</text>
-        <line x1="${W - 76}" y1="8" x2="${W - 62}" y2="8" stroke="${netCol}" stroke-width="2.5"/><text x="${W - 58}" y="12">Net</text>
+      <g font-size="${isNarrow ? 10 : 11}" font-weight="600" fill="var(--text-secondary)">
+        <rect x="${glX}" y="4" width="10" height="8" rx="2" fill="${incCol}"/><text x="${glX + 14}" y="12">Income</text>
+        <rect x="${glX + 66}" y="4" width="10" height="8" rx="2" fill="${expCol}"/><text x="${glX + 80}" y="12">Expense</text>
+        <line x1="${glX + 136}" y1="8" x2="${glX + 149}" y2="8" stroke="${netCol}" stroke-width="2.5"/><text x="${glX + 153}" y="12">Net</text>
       </g>
       ${grid}
       <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="${txtMuted}" opacity="0.45"/>
@@ -302,9 +309,11 @@
     }
     const fmtCompact = window.FV_INR_COMPACT;
     const fmtFull = window.FV_INR;
-    const W = Math.max(360, container.clientWidth || 620);
-    const H = 260;
-    const padL = 56, padR = 16, padT = 22, padB = 30;
+    const W = Math.max(260, container.clientWidth || 340);
+    const isNarrow = W < 420;
+    const H = isNarrow ? 210 : 260;
+    const padL = isNarrow ? 44 : 56, padR = isNarrow ? 10 : 16, padT = 22, padB = 28;
+    const fs = isNarrow ? 9.5 : 10.5;
     const cw = W - padL - padR;
     const ch = H - padT - padB;
     const vals = data.map((d) => Number(d.net_worth_paise || 0));
@@ -329,11 +338,12 @@
       const val = minY + (span * k) / 4;
       const y = yOf(val).toFixed(1);
       grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridCol}" stroke-dasharray="3 4"/>
-        <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" fill="${txtMuted}" font-size="10.5">${fmtCompact(Math.round(val))}</text>`;
+        <text x="${padL - 6}" y="${Number(y) + 3.5}" text-anchor="end" fill="${txtMuted}" font-size="${fs}">${fmtCompact(Math.round(val))}</text>`;
     }
     const labels = data.map((d, i) => {
-      if (data.length > 8 && i % 2 === 1 && i !== data.length - 1) return '';
-      return `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${txtMuted}" font-size="10.5">${d.label}</text>`;
+      const skip = isNarrow ? (data.length > 6 && i % (data.length > 9 ? 3 : 2) !== 0 && i !== data.length - 1) : (data.length > 8 && i % 2 === 1 && i !== data.length - 1);
+      if (skip) return '';
+      return `<text x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${txtMuted}" font-size="${fs}">${d.label}</text>`;
     }).join('');
     const colW = cw / Math.max(1, data.length);
     const zones = data.map((d, i) => `<rect class="nw-zone" data-idx="${i}" x="${(xOf(i) - colW / 2).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${ch}" fill="transparent" style="cursor:crosshair"/>`).join('');

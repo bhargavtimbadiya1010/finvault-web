@@ -415,6 +415,13 @@
 
       <div class="auth-panel">
         <div class="auth-top">
+          <div class="mobile-auth-brand">
+            <img src="/static/finvault_logo.svg" alt="FinVault" />
+            <div>
+              <div class="bn">FinVault</div>
+              <div class="bt">INR FINANCE SUITE</div>
+            </div>
+          </div>
           <button id="auth-theme-btn" class="btn btn-icon" title="Toggle theme">${icon(state.theme === 'dark' ? 'sun' : 'moon', 17)}</button>
         </div>
         <div class="auth-box">
@@ -1076,7 +1083,7 @@
 
       <div class="card" style="padding:0;overflow:hidden">
         ${!res.rows.length ? `<div class="empty-state">${icon('search', 30, 'var(--text-muted)')}<h4>No matching transactions</h4><p>Adjust your filters or add a new transaction entry.</p></div>`
-          : `<div class="table-wrap"><table class="data-table">
+          : `<div class="table-wrap tx-desktop-table"><table class="data-table">
             <thead><tr>
               <th class="sortable" data-sort="tx_date">Date${sortArrow('tx_date')}</th>
               <th class="sortable" data-sort="title">Description${sortArrow('title')}</th>
@@ -1106,6 +1113,31 @@
               </tr>`;
             }).join('')}</tbody>
           </table></div>
+          <div class="tx-mobile-list">${res.rows.map((r) => {
+            const isInc = r.tx_type === 'income', isTrf = r.tx_type === 'transfer';
+            const col = isInc ? 'var(--success)' : (isTrf ? 'var(--primary-text)' : 'var(--danger)');
+            const soft = isInc ? 'var(--success-soft)' : (isTrf ? 'var(--primary-soft)' : 'var(--danger-soft)');
+            const ico = isTrf ? 'arrow_left_right' : (r.category_icon || 'tag');
+            const accTxt = isTrf ? `${r.account_name} → ${r.to_account_name || ''}` : `${r.category_name || 'Uncategorized'} • ${r.account_name}`;
+            const amtTxt = isTrf ? `↔ ${formatINR(r.amount_paise, true)}` : `${isInc ? '+' : '-'}${formatINR(r.amount_paise, true)}`;
+            return `<div class="tx-mcard">
+              <div class="tx-mcard-top">
+                <div class="icon-badge" style="background:${soft};color:${col}">${icon(ico, 16)}</div>
+                <div class="mid">
+                  <div class="t-title">${escapeHtml(r.title)}</div>
+                  <div class="t-sub">${escapeHtml(accTxt)}</div>
+                </div>
+                <div class="tx-mcard-amt tabular" style="color:${col}">${amtTxt}</div>
+              </div>
+              <div class="tx-mcard-bot">
+                <span class="subtle tabular">${escapeHtml(r.tx_date)}${r.tags ? ` • #${escapeHtml(r.tags)}` : ''}</span>
+                <div class="tx-mcard-acts">
+                  <button class="btn btn-secondary btn-sm" data-tx-edit="${r.id}">${icon('edit', 13)} Edit</button>
+                  <button class="btn btn-danger btn-sm" data-tx-del="${r.id}" aria-label="Delete">${icon('trash', 13)}</button>
+                </div>
+              </div>
+            </div>`;
+          }).join('')}</div>
           <div class="pag-bar">
             <span>Showing ${res.total ? f.page * f.page_size + 1 : 0}–${Math.min(res.total, (f.page + 1) * f.page_size)} of ${res.total}</span>
             <div style="display:flex;align-items:center;gap:8px">
@@ -1964,21 +1996,26 @@
       ${!bills.length ? `<div class="card empty-state">${icon('calendar_clock', 34, 'var(--text-muted)')}<h4>No recurring bills</h4><p>Add rent, SIPs, EMI, or OTT subscriptions to never miss a due date.</p></div>`
         : `<div class="list-stack">${bills.map((b) => {
           const stCol = b.status === 'overdue' ? 'var(--danger)' : b.status === 'due_soon' ? 'var(--warning)' : (b.status === 'paused' ? 'var(--text-muted)' : 'var(--info)');
-          return `<div class="card bills-row" style="display:flex;align-items:center;gap:14px;padding:14px 16px">
-            <div class="icon-badge" style="background:${stCol}22;color:${stCol}">${icon('calendar_clock', 18)}</div>
-            <div style="flex:1;min-width:160px">
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                <strong style="font-size:14.5px">${escapeHtml(b.title)}</strong>
-                ${badge(b.status.replace('_', ' ').toUpperCase(), stCol)}
-                ${badge(freqLabel(b.frequency), 'var(--text-secondary)', 'var(--surface-alt)')}
+          return `<div class="card bills-row">
+            <div class="bills-main">
+              <div class="icon-badge" style="background:${stCol}22;color:${stCol}">${icon('calendar_clock', 18)}</div>
+              <div class="bills-info">
+                <div class="bills-title-line">
+                  <strong>${escapeHtml(b.title)}</strong>
+                  <span class="bills-amt tabular">${formatINR(b.amount_paise, true)}</span>
+                </div>
+                <div class="bills-badges">
+                  ${badge(b.status.replace('_', ' ').toUpperCase(), stCol)}
+                  ${badge(freqLabel(b.frequency), 'var(--text-secondary)', 'var(--surface-alt)')}
+                </div>
+                <div class="page-sub">Due: ${escapeHtml(b.next_due_date)} (${b.days_until_due < 0 ? `${Math.abs(b.days_until_due)}d overdue` : `${b.days_until_due}d left`}) • ${escapeHtml(b.category_name || 'Uncategorized')} • ${escapeHtml(b.account_name || 'Default')}</div>
               </div>
-              <div class="page-sub">Due: ${escapeHtml(b.next_due_date)} (${b.days_until_due < 0 ? `${Math.abs(b.days_until_due)}d overdue` : `${b.days_until_due}d left`}) • ${escapeHtml(b.category_name || 'Uncategorized')} • ${escapeHtml(b.account_name || 'Default')}</div>
             </div>
-            <div class="tabular" style="font-size:16px;font-weight:800;white-space:nowrap">${formatINR(b.amount_paise, true)}</div>
-            <div style="display:flex;align-items:center;gap:6px">
+            <div class="bills-actions">
+              <div class="bills-amt-desktop tabular">${formatINR(b.amount_paise, true)}</div>
               ${b.is_active ? `<button class="btn btn-success btn-sm" data-bl-pay="${b.id}">${icon('check', 14)} Mark Paid</button>` : ''}
-              <button class="btn btn-ghost btn-sm" data-bl-edit="${b.id}">${icon('edit', 14)}</button>
-              <button class="btn btn-ghost btn-sm" data-bl-del="${b.id}" style="color:var(--danger)">${icon('trash', 14)}</button>
+              <button class="btn btn-ghost btn-sm" data-bl-edit="${b.id}" aria-label="Edit">${icon('edit', 14)}</button>
+              <button class="btn btn-ghost btn-sm" data-bl-del="${b.id}" style="color:var(--danger)" aria-label="Delete">${icon('trash', 14)}</button>
             </div>
           </div>`;
         }).join('')}</div>`}
