@@ -159,6 +159,18 @@ def index():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/download/apk")
+def download_apk():
+    apk_path = STATIC_DIR / "downloads" / "FinVault.apk"
+    if not apk_path.exists():
+        raise HTTPException(status_code=404, detail="Android APK is not available.")
+    return FileResponse(
+        apk_path,
+        media_type="application/vnd.android.package-archive",
+        filename="FinVault.apk",
+    )
+
+
 @app.get("/api/meta")
 def get_meta():
     return {

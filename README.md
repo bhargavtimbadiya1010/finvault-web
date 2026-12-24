@@ -20,6 +20,12 @@
   Web &amp; Mobile PWA edition of <a href="https://github.com/bhargavtimbadiya1010/Finvault"><strong>FinVault Desktop</strong></a> — rebuilt with 100% feature-for-feature parity so it runs smoothly on laptops, tablets, and phones via <strong>Render + PostgreSQL</strong> (or locally with zero-config SQLite).
 </p>
 
+<p align="center">
+  <a href="https://github.com/bhargavtimbadiya1010/finvault-web/raw/main/app/static/downloads/FinVault.apk">
+    <img src="https://img.shields.io/badge/Download%20Android%20APK-v1.0.0%20(224%20KB%20%E2%80%A2%20Offline)-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Download FinVault Android APK" />
+  </a>
+</p>
+
 ---
 
 ## Screenshots
